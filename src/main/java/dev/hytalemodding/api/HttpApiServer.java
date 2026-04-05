@@ -143,7 +143,7 @@ public class HttpApiServer {
             offset = Math.max(0, Integer.parseInt(params.getOrDefault("offset", "0")));
         } catch (NumberFormatException ignored) {}
         try {
-            limit = Math.min(500, Math.max(1, Integer.parseInt(params.getOrDefault("limit", "50"))));
+            limit = Math.min(50000, Math.max(1, Integer.parseInt(params.getOrDefault("limit", "50"))));
         } catch (NumberFormatException ignored) {}
         return new int[]{offset, limit};
     }
@@ -182,6 +182,83 @@ public class HttpApiServer {
             }
             map.put(key, value);
             // Skip comma
+            while (i < body.length() && (body.charAt(i) == ',' || body.charAt(i) == ' ')) i++;
+        }
+        return map;
+    }
+
+    /**
+     * Parses a JSON body with a nested "values" object: {"values":{"key":"value","key2":"value2"}}.
+     * Returns the inner values as a flat string map.
+     * Falls back to treating the entire body as a flat map if no "values" key is found.
+     */
+    public static Map<String, String> parseJsonBodyValues(HttpExchange exchange) throws IOException {
+        String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).trim();
+        Map<String, String> result = new HashMap<>();
+
+        // Find the "values" or "parameters" key and extract its object
+        int valuesIdx = body.indexOf("\"values\"");
+        if (valuesIdx == -1) valuesIdx = body.indexOf("\"parameters\"");
+        if (valuesIdx == -1) {
+            // No wrapper — try parsing as flat map
+            return parseJsonBodyFromString(body);
+        }
+
+        int colon = body.indexOf(':', valuesIdx + 8);
+        if (colon == -1) return result;
+
+        int braceStart = body.indexOf('{', colon);
+        if (braceStart == -1) return result;
+
+        // Find matching closing brace
+        int depth = 0;
+        int braceEnd = -1;
+        for (int i = braceStart; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '{') depth++;
+            else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    braceEnd = i;
+                    break;
+                }
+            }
+        }
+
+        if (braceEnd == -1) return result;
+
+        String innerJson = body.substring(braceStart, braceEnd + 1);
+        return parseJsonBodyFromString(innerJson);
+    }
+
+    private static Map<String, String> parseJsonBodyFromString(String body) {
+        Map<String, String> map = new HashMap<>();
+        body = body.trim();
+        if (body.startsWith("{")) body = body.substring(1);
+        if (body.endsWith("}")) body = body.substring(0, body.length() - 1);
+        int i = 0;
+        while (i < body.length()) {
+            int q1 = body.indexOf('"', i);
+            if (q1 == -1) break;
+            int q2 = body.indexOf('"', q1 + 1);
+            if (q2 == -1) break;
+            String key = body.substring(q1 + 1, q2);
+            int colon = body.indexOf(':', q2 + 1);
+            if (colon == -1) break;
+            int vs = colon + 1;
+            while (vs < body.length() && body.charAt(vs) == ' ') vs++;
+            String value;
+            if (vs < body.length() && body.charAt(vs) == '"') {
+                int ve = body.indexOf('"', vs + 1);
+                value = body.substring(vs + 1, ve);
+                i = ve + 1;
+            } else {
+                int ve = vs;
+                while (ve < body.length() && body.charAt(ve) != ',' && body.charAt(ve) != '}') ve++;
+                value = body.substring(vs, ve).trim();
+                i = ve;
+            }
+            map.put(key, value);
             while (i < body.length() && (body.charAt(i) == ',' || body.charAt(i) == ' ')) i++;
         }
         return map;

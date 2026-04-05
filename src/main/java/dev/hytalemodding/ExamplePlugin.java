@@ -7,11 +7,10 @@ import com.hypixel.hytale.server.core.plugin.JavaPlugin;
 import com.hypixel.hytale.server.core.plugin.JavaPluginInit;
 import dev.hytalemodding.api.ApiConfig;
 import dev.hytalemodding.api.HttpApiServer;
-import dev.hytalemodding.api.handlers.AssetsHandler;
 import dev.hytalemodding.api.handlers.CommandHandler;
 import dev.hytalemodding.api.handlers.EntitiesHandler;
-import dev.hytalemodding.api.handlers.PlaceHandler;
 import dev.hytalemodding.api.handlers.PlayersHandler;
+import dev.hytalemodding.api.handlers.PluginsHandler;
 import dev.hytalemodding.api.handlers.ServerHandler;
 import dev.hytalemodding.api.handlers.SoundHandler;
 import dev.hytalemodding.api.handlers.WorldsHandler;
@@ -50,14 +49,13 @@ public class ExamplePlugin extends JavaPlugin {
             int port = apiConfig.get().getPort();
             int threadPoolSize = apiConfig.get().getThreadPoolSize();
             this.apiServer = new HttpApiServer(port, threadPoolSize);
-            this.apiServer.registerHandler("/api/assets", new AssetsHandler());
             this.apiServer.registerHandler("/api/worlds", new WorldsHandler());
             this.apiServer.registerHandler("/api/sound", new SoundHandler());
-            this.apiServer.registerHandler("/api/place", new PlaceHandler());
             this.apiServer.registerHandler("/api/players", new PlayersHandler());
             this.apiServer.registerHandler("/api/entities", new EntitiesHandler());
             this.apiServer.registerHandler("/api/server", new ServerHandler(this));
             this.apiServer.registerHandler("/api/commands", new CommandHandler(this));
+            this.apiServer.registerHandler("/api/plugins", new PluginsHandler());
             this.apiServer.start();
         } catch (Exception e) {
             LOGGER.atSevere().withCause(e).log("Failed to start HTTP API server");

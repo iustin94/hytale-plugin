@@ -18,6 +18,8 @@ import com.hypixel.hytale.server.npc.entities.NPCEntity;
 import com.hypixel.hytale.server.npc.role.Role;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+import dev.hytalemodding.api.DashboardRegistry;
+import dev.hytalemodding.api.DashboardSchemaProvider;
 import dev.hytalemodding.api.EntityLookup;
 import dev.hytalemodding.api.HttpApiServer;
 import dev.hytalemodding.api.JsonUtil;
@@ -28,11 +30,35 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 public class EntitiesHandler implements HttpHandler {
 
     private static final java.util.regex.Pattern HYCITIZENS_UUID_PATTERN =
             java.util.regex.Pattern.compile("^HyCitizens_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_.*");
+
+    private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[;\\d]*m");
+
+    private static String resolveDisplayName(DisplayNameComponent nameComp, String typeId) {
+        // For HyCitizens NPCs, look up the identity name from the HyCitizens plugin
+        if (typeId != null && HYCITIZENS_UUID_PATTERN.matcher(typeId).matches()) {
+            DashboardSchemaProvider provider = DashboardRegistry.get("hycitizens");
+            if (provider != null) {
+                int uuidStart = "HyCitizens_".length();
+                String citizenId = typeId.substring(uuidStart, uuidStart + 36);
+                Map<String, Object> values = provider.getEntityValues(citizenId);
+                Object name = values.get("entityLabel");
+                if (name != null && !name.toString().isEmpty()) return name.toString();
+            }
+        }
+
+        if (nameComp == null || nameComp.getDisplayName() == null) return "";
+        String raw = nameComp.getDisplayName().getRawText();
+        if (raw != null) return raw;
+        String ansi = nameComp.getDisplayName().getAnsiMessage();
+        if (ansi == null) return "";
+        return ANSI_PATTERN.matcher(ansi).replaceAll("");
+    }
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
@@ -248,7 +274,7 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
@@ -271,7 +297,7 @@ public class EntitiesHandler implements HttpHandler {
                 String entityUuid = (uuidComp != null && uuidComp.getUuid() != null) ? uuidComp.getUuid().toString() : "";
 
                 DisplayNameComponent nameComp = store.getComponent(ref, DisplayNameComponent.getComponentType());
-                String name = (nameComp != null && nameComp.getDisplayName() != null) ? nameComp.getDisplayName().toString() : "";
+                String name = resolveDisplayName(nameComp, typeId);
 
                 json.append("{\"type\":").append(JsonUtil.quoted(typeId != null ? typeId : "unknown"))
                     .append(",\"uuid\":").append(JsonUtil.quoted(entityUuid))
@@ -319,12 +345,12 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
                 Store<EntityStore> store = world.getEntityStore().getStore();
-                store.removeEntity(ref);
+                store.removeEntity(ref, com.hypixel.hytale.component.RemoveReason.REMOVE);
                 future.complete(JsonUtil.successJson());
             } catch (Exception e) {
                 future.complete(JsonUtil.errorJson("Failed to remove entity: " + e.getMessage()));
@@ -405,7 +431,7 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
@@ -469,7 +495,7 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
@@ -524,7 +550,7 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
@@ -615,7 +641,7 @@ public class EntitiesHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Entity not found: " + uuid));
                     return;
                 }
@@ -647,11 +673,11 @@ public class EntitiesHandler implements HttpHandler {
         Vector3d pos = transform.getPosition();
         String typeId = npc.getNPCTypeId();
 
-        UUIDComponent uuidComp = chunk.getComponent(i, UUIDComponent.getComponentType());
+        UUIDComponent uuidComp = (UUIDComponent) chunk.getComponent(i, UUIDComponent.getComponentType());
         String uuid = (uuidComp != null && uuidComp.getUuid() != null) ? uuidComp.getUuid().toString() : "";
 
-        DisplayNameComponent nameComp = chunk.getComponent(i, DisplayNameComponent.getComponentType());
-        String name = (nameComp != null && nameComp.getDisplayName() != null) ? nameComp.getDisplayName().toString() : "";
+        DisplayNameComponent nameComp = (DisplayNameComponent) chunk.getComponent(i, DisplayNameComponent.getComponentType());
+        String name = resolveDisplayName(nameComp, typeId);
 
         json.append("{\"type\":").append(JsonUtil.quoted(typeId != null ? typeId : "unknown"))
             .append(",\"name\":").append(JsonUtil.quoted(name))
@@ -670,7 +696,7 @@ public class EntitiesHandler implements HttpHandler {
         appendNpcDetails(json, npc);
 
         // Stats
-        EntityStatMap stats = chunk.getComponent(i, EntityStatMap.getComponentType());
+        EntityStatMap stats = (EntityStatMap) chunk.getComponent(i, EntityStatMap.getComponentType());
         if (stats != null) {
             json.append(",\"stats\":{");
             PlayersHandler.appendStat(json, "health", stats, DefaultEntityStatTypes.getHealth(), true);

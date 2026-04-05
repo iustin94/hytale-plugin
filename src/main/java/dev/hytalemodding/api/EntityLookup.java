@@ -1,8 +1,6 @@
 package dev.hytalemodding.api;
 
 import com.hypixel.hytale.component.Ref;
-import com.hypixel.hytale.component.Store;
-import com.hypixel.hytale.server.core.entity.UUIDComponent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -26,8 +24,7 @@ public final class EntityLookup {
         if (world == null || uuidStr == null || uuidStr.isEmpty()) return null;
         try {
             UUID uuid = UUID.fromString(uuidStr);
-            Store<EntityStore> store = world.getEntityStore().getStore();
-            return store.getEntityByUuid(uuid);
+            return world.getEntityStore().getRefFromUUID(uuid);
         } catch (IllegalArgumentException e) {
             return null;
         }

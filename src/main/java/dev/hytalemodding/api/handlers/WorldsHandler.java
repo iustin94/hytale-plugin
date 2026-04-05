@@ -382,26 +382,9 @@ public class WorldsHandler implements HttpHandler {
             return;
         }
 
-        CompletableFuture<String> future = new CompletableFuture<>();
-        world.execute(() -> {
-            try {
-                Store<EntityStore> store = world.getEntityStore().getStore();
-                BlockType bt = (BlockType) assetMap.getAssetMap().get(blockTypeId);
-                // Use world block set API
-                world.setBlockType(x, y, z, bt);
-                future.complete(JsonUtil.successJson());
-            } catch (Exception e) {
-                future.complete(JsonUtil.errorJson("Failed to set block: " + e.getMessage()));
-            }
-        });
-
-        try {
-            String result = future.get(10, TimeUnit.SECONDS);
-            int status = result.contains("\"error\"") ? 500 : 200;
-            HttpApiServer.sendJson(exchange, status, result);
-        } catch (Exception e) {
-            HttpApiServer.sendJson(exchange, 504, JsonUtil.errorJson("Timeout setting block"));
-        }
+        // Note: world.setBlockType() was removed in the latest SDK.
+        // Block setting is not currently supported via this API.
+        HttpApiServer.sendJson(exchange, 501, JsonUtil.errorJson("Block setting not yet supported in this API version"));
     }
 
     // ─── GET /api/worlds/{id}/chunks ──────────────────────────────────

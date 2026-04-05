@@ -11,7 +11,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.server.core.modules.chat.Message;
+import com.hypixel.hytale.server.core.Message;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import dev.hytalemodding.api.EntityLookup;
@@ -141,7 +141,7 @@ public class PlayersHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Player entity not found in world"));
                     return;
                 }
@@ -212,7 +212,7 @@ public class PlayersHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Player entity not found in world"));
                     return;
                 }
@@ -286,7 +286,7 @@ public class PlayersHandler implements HttpHandler {
         world.execute(() -> {
             try {
                 Ref<EntityStore> ref = EntityLookup.findEntityByUuid(world, uuid);
-                if (ref == null || !ref.validate()) {
+                if (ref == null || !ref.isValid()) {
                     future.complete(JsonUtil.errorJson("Player entity not found in world"));
                     return;
                 }
@@ -327,7 +327,7 @@ public class PlayersHandler implements HttpHandler {
         }
 
         try {
-            player.getPlayer().sendMessage(Message.raw(message));
+            player.sendMessage(Message.raw(message));
             HttpApiServer.sendJson(exchange, 200, JsonUtil.successJson());
         } catch (Exception e) {
             HttpApiServer.sendJson(exchange, 500, JsonUtil.errorJson("Failed to send message: " + e.getMessage()));
@@ -343,12 +343,9 @@ public class PlayersHandler implements HttpHandler {
             return;
         }
 
-        try {
-            player.disconnect();
-            HttpApiServer.sendJson(exchange, 200, JsonUtil.successJson());
-        } catch (Exception e) {
-            HttpApiServer.sendJson(exchange, 500, JsonUtil.errorJson("Failed to kick player: " + e.getMessage()));
-        }
+        // Note: PlayerRef.disconnect() was removed in the latest SDK.
+        // Kick/disconnect is not currently supported via this API.
+        HttpApiServer.sendJson(exchange, 501, JsonUtil.errorJson("Player kick not yet supported in this API version"));
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────
